@@ -74,7 +74,7 @@ async def _refresh_loop(config: MondoDataConfig, logger: Any) -> None:
         try:
             result = await asyncio.to_thread(rebuild, settings, force=False)
             if result.changed:
-                reset_mondo_service()
+                reset_mondo_service(close=False)
                 version = result.meta.mondo_version if result.meta else None
                 logger.info("mondo_data_refreshed", mondo_version=version)
             else:

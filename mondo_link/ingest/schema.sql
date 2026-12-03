@@ -47,8 +47,8 @@ CREATE TABLE mondo_closure (
     mondo_id    TEXT NOT NULL,
     ancestor_id TEXT NOT NULL
 );
-CREATE INDEX idx_mondo_closure ON mondo_closure (mondo_id);
-CREATE INDEX idx_mondo_closure_anc ON mondo_closure (ancestor_id);
+CREATE INDEX idx_mondo_closure ON mondo_closure (mondo_id, ancestor_id);
+CREATE INDEX idx_mondo_closure_anc ON mondo_closure (ancestor_id, mondo_id);
 
 CREATE TABLE mondo_top_grouping (
     mondo_id      TEXT PRIMARY KEY,
@@ -67,7 +67,7 @@ CREATE TABLE xref (
     object_label    TEXT
 );
 CREATE INDEX idx_xref_mondo ON xref (mondo_id);
-CREATE INDEX idx_xref_obj ON xref (prefix, object_id_upper);
+CREATE INDEX idx_xref_obj ON xref (object_id_upper, prefix);
 
 -- Schema 4: Mondo has_material_basis_in_germline_mutation_in -> HGNC gene.
 CREATE TABLE causal_gene (

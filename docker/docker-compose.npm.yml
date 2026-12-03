@@ -65,6 +65,7 @@ services:
       - MONDO_LINK_TRANSPORT=unified
       - MONDO_LINK_MCP_PATH=/mcp
       - 'MONDO_LINK_ALLOWED_HOSTS=["localhost","127.0.0.1","::1","mondo-link.genefoundry.org"]'
+      - 'MONDO_LINK_ALLOWED_ORIGINS=["https://mondo-link.genefoundry.org"]'
       - MONDO_LINK_LOG_LEVEL=${LOG_LEVEL_API:-INFO}
       - MONDO_LINK_LOG_FORMAT=json
       # Serve the release restored by mondo-data-init, read-only.

@@ -43,10 +43,12 @@ def get_mondo_service() -> MondoService:
     return _service
 
 
-def reset_mondo_service() -> None:
-    """Drop the cached service so the next call re-opens the repository."""
+def reset_mondo_service(*, close: bool = True) -> None:
+    """Drop the cached service (optionally closing its repository) so the next call re-opens it."""
     global _service
-    _service = None
+    old, _service = _service, None
+    if close and isinstance(old, MondoService) and old._repo is not None:
+        old._repo.close()
 
 
 def set_mondo_service(service: MondoService | None) -> None:

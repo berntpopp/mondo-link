@@ -12,6 +12,7 @@ from mondo_link import __version__
 from mondo_link.buildinfo import build_info
 from mondo_link.config import settings
 from mondo_link.logging_config import configure_logging
+from mondo_link.mcp.service_adapters import reset_mondo_service
 from mondo_link.services.refresh import (
     bootstrap_data,
     start_refresh_scheduler,
@@ -48,6 +49,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         yield
     finally:
         await stop_refresh_scheduler(refresh_task)
+        reset_mondo_service()
         logger.info("mondo-link shutting down")
 
 
