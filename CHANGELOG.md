@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-03
+
+### Fixed
+
+- Add `mondo_link/data/pool.py` to `container-release.json` `data.image_allowlist` for the OCI content-policy gate.
+
 ## [0.13.2] - 2026-12-03
 
 ### Data
