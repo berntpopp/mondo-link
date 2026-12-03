@@ -40,12 +40,12 @@ _MUTABLE_TAGS = frozenset({"latest", "main", "master", "head", "stable", "curren
 # The one reviewed data release the init sidecar restores (a published
 # `data-mondo-*` release of this repository). Change it only in a reviewed PR,
 # together with container-release.json (tests/unit/test_data_release_identity.py).
-DATA_RELEASE_TAG = "data-mondo-1ed8ac77ae72f843"
-DATA_COMPRESSED_SHA256 = "a991f79737869b6162ecf6e4905becbf9f2afd1a2127bf98836c1a84f7880cce"
-DATA_EXPANDED_SHA256 = "1ed8ac77ae72f843c2b221767f637a7def69eb34520ecd55cd2ed5d0e808a267"
+DATA_RELEASE_TAG = "data-mondo-c963eaa6a8a182dd"
+DATA_COMPRESSED_SHA256 = "2ede38aa384aa4803ab81082753b90da513544b25fd5f78646f303e7acbd08da"
+DATA_EXPANDED_SHA256 = "c963eaa6a8a182dd07aeecffa4565f3dc9eb9955a3389c51f8bea90f37f9ac32"
 # When the data-release run downloaded Mondo for that release (RFC 3339 UTC); served as
 # `_meta.retrieved_at`. A reproducible build holds no download time, so bump this with the pin.
-DATA_RETRIEVED_AT = "2026-11-19T10:48:14Z"
+DATA_RETRIEVED_AT = "2026-12-03T02:54:58Z"
 
 
 class ImmutableDataRequirement(BaseModel):

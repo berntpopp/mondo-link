@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-03
+
+### Data
+
+- Pin the refreshed immutable Mondo snapshot `data-mondo-c963eaa6a8a182dd` (Mondo
+  `releases/2026-12-01`, schema 4; 36,102 terms, 422,069 closure rows, 248,555 xrefs,
+  105,182 mappings, 4,274 obsolete entries), rebuilt with composite closure indexes,
+  reversed xref index, and `ANALYZE`.
+
+### Changed
+
+- SQLite performance and hardening: 182x faster `EXISTS` non-human demotion, composite
+  closure indexes, `ANALYZE`, bounded SQLite connection pool, and CI & Docker hardening.
+
 ## [0.13.1] - 2026-11-26
 
 ### Fixed
