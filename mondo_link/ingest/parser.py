@@ -47,6 +47,9 @@ _PREDICATE_MAP = {
 _SYNONYM_RE = re.compile(r'^"(?P<text>(?:[^"\\]|\\.)*)"\s+(?P<rest>.*)$')
 _TRAILING_SOURCES_RE = re.compile(r"\[(?P<body>.*?)\]\s*$")
 _TRAILING_CURLY_RE = re.compile(r"\s*\{.*\}\s*$")
+#: OBO 1.4 escapes: ``\n`` is a newline, ``\W`` a space, any other ``\c`` the character itself.
+_ESCAPE_RE = re.compile(r"\\(.)")
+_ESCAPES = {"n": "\n", "W": " ", "t": "\t"}
 _DEF_RE = re.compile(r'^"(?P<text>(?:[^"\\]|\\.)*)"')
 #: ``relationship:``/``intersection_of: has_material_basis_in_germline_mutation_in <hgnc IRI> ! SYM``.
 #: Only HGNC (human) genes; Mondo's NCBIGene targets are non-human (OMIA) animal genes.
@@ -74,6 +77,11 @@ def parse_obo_header(text: str) -> dict[str, str]:
     return header
 
 
+def _unescape(text: str) -> str:
+    """Decode OBO backslash escapes, so ``\\"oat cells\\"`` reads and matches as written."""
+    return _ESCAPE_RE.sub(lambda m: _ESCAPES.get(m.group(1), m.group(1)), text)
+
+
 def _strip_sources(rest: str) -> tuple[str, list[str]]:
     """Split a trailing ``[curie, curie]`` source list off ``rest``.
 
@@ -94,7 +102,7 @@ def _parse_synonym(value: str) -> dict[str, Any] | None:
     match = _SYNONYM_RE.match(value)
     if not match:
         return None
-    text = match.group("text")
+    text = _unescape(match.group("text"))
     rest, sources = _strip_sources(match.group("rest"))
     tokens = rest.split()
     scope = tokens[0] if tokens and tokens[0] in _SCOPES else None
@@ -126,7 +134,7 @@ def _strip_definition(value: str) -> str | None:
     value = value.strip()
     match = _DEF_RE.match(value)
     if match:
-        return match.group("text").strip()
+        return _unescape(match.group("text")).strip()
     return value or None
 
 

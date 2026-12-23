@@ -6,6 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.13.5] - 2026-12-23
+
+### Fixed
+
+- Decode OBO backslash escapes in definitions and synonyms, so quoted terms read correctly and match exactly.
+- Refetch a source file that is missing on disk instead of sending cached validators and accepting a `304`.
+- Rebuild the database when an earlier build failed after its download, instead of serving the previous release indefinitely.
+
+### Changed
+
+- Adopt `genefoundry-core` 0.2.1 (installed from a commit-pinned URL), refresh the locked dependencies and bump `github/codeql-action` to v4.39.6.
+
 ## [0.13.4] - 2026-12-03
 
 ### Changed

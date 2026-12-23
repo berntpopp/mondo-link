@@ -143,7 +143,9 @@ def download_file(
     filename = REPORT_FILENAMES[key]
     dest = config.data.data_dir / filename
     headers = {"User-Agent": config.data.user_agent}
-    if not force:
+    # Validators only describe a file we still hold: without it a 304 leaves no path and
+    # every later build fails (OBO) or silently lacks the mappings (SSSOM).
+    if not force and dest.exists():
         cached = _read_cache(config).get(url, {})
         if cached.get("etag"):
             headers["If-None-Match"] = str(cached["etag"])
@@ -163,7 +165,7 @@ def download_file(
             if response.status_code == httpx.codes.NOT_MODIFIED:
                 return DownloadResult(
                     key=key,
-                    path=dest if dest.exists() else None,
+                    path=dest,
                     etag=headers.get("If-None-Match"),
                     last_modified=headers.get("If-Modified-Since"),
                     not_modified=True,

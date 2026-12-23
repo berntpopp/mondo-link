@@ -163,3 +163,18 @@ def test_download_bulk_not_modified(config: ServerSettings) -> None:
     respx.get(config.data.sssom_url).mock(return_value=httpx.Response(304))
     bulk = downloader.download_bulk(config)
     assert bulk.not_modified is True
+
+
+@respx.mock
+def test_missing_file_is_fetched_without_validators(config: ServerSettings) -> None:
+    """A cached ETag for a file no longer on disk must not turn into a 304 forever."""
+    route = respx.get(config.data.obo_url).mock(
+        return_value=httpx.Response(200, content=b"obo", headers={"ETag": '"v1"'})
+    )
+    first = downloader.download_file(config, "obo", force=False)
+    assert first.path is not None
+    first.path.unlink()
+    second = downloader.download_file(config, "obo", force=False)
+    assert "If-None-Match" not in route.calls.last.request.headers
+    assert second.path is not None
+    assert second.path.exists()

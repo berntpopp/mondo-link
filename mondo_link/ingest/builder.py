@@ -376,12 +376,22 @@ def ensure_database(config: ServerSettings) -> Path:
     return db_path
 
 
+def _built_from(meta: BuildMeta, validators: dict[str, dict[str, str | None]]) -> bool:
+    """Whether *meta*'s build used the files these HTTP validators describe.
+
+    The download cache is written before the build, so after a failed build every file
+    answers ``304`` although the database still holds the previous release.
+    """
+    recorded = json.loads(meta.source_validators or "{}")
+    return all(recorded.get(key) == seen for key, seen in validators.items() if any(seen.values()))
+
+
 def rebuild(config: ServerSettings, *, force: bool) -> RebuildResult:
     """Download (conditionally) and rebuild the database, reusing an unchanged build."""
     download = download_bulk(config, force=force)
     if download.not_modified and config.data.db_path.exists():
         existing = read_meta(config.data.db_path)
-        if existing is not None:
+        if existing is not None and _built_from(existing, download.validators()):
             return RebuildResult(changed=False, not_modified=True, meta=existing)
     meta = _build_from_download(config, download)
     return RebuildResult(changed=True, not_modified=False, meta=meta)

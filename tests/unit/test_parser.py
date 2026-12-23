@@ -139,3 +139,13 @@ def test_sssom_predicate_and_normalization(sssom_text: str) -> None:
     # object_label carries the target term's human-readable name (saves a follow-up call)
     assert by_obj["OMIM:182212"]["object_label"] == "SHPRINTZEN-GOLDBERG SYNDROME; SGS"
     assert by_obj["ORPHA:2462"]["object_label"] == "Shprintzen-Goldberg syndrome"
+
+
+def test_obo_escapes_are_decoded() -> None:
+    parsed = parser.parse_mondo_obo(
+        "[Term]\nid: MONDO:0000009\nname: x\n"
+        'def: "Small \\"oat cells\\"." [NCIT:C1]\n'
+        'synonym: "\\"oat cell\\" carcinoma" EXACT [NCIT:C1]\n'
+    )["MONDO:0000009"]
+    assert parsed["definition"] == 'Small "oat cells".'
+    assert parsed["synonyms"][0]["text"] == '"oat cell" carcinoma'

@@ -9,6 +9,7 @@ import pytest
 
 from mondo_link.config import ServerSettings
 from mondo_link.ingest import builder
+from mondo_link.ingest.downloader import BulkDownload, DownloadResult
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -134,3 +135,16 @@ def test_rebuild_result_shape(config: ServerSettings, built: builder.BuildMeta) 
     assert result.changed is False
     assert result.not_modified is True
     assert result.meta is meta
+
+
+def test_rebuild_retries_after_a_build_that_failed_post_download(
+    config: ServerSettings, built: builder.BuildMeta, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A 304 for files newer than the served database must still trigger a build."""
+    results = {
+        "obo": DownloadResult("obo", FIXTURES / "mondo.obo", '"v3"', None, True),
+        "sssom": DownloadResult("sssom", FIXTURES / "mondo.sssom.tsv", '"v2"', None, True),
+    }
+    monkeypatch.setattr(builder, "download_bulk", lambda *_a, **_k: BulkDownload(results))
+    assert builder.rebuild(config, force=False).changed is True
+    assert builder.rebuild(config, force=False).changed is False
