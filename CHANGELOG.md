@@ -6,16 +6,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [0.13.5] - 2026-12-23
+## [0.13.5] - 2026-12-28
+
+### Data
+
+- Pin the refreshed immutable Mondo snapshot `data-mondo-04f78501fa6f5865` (Mondo
+  `releases/2026-12-01`, schema 4; 36,102 terms, 422,069 closure rows, 248,555 xrefs,
+  105,182 mappings, 4,274 obsolete entries; bundle `sha256:3082fea4…62f5`), rebuilt with
+  decoded OBO backslash escapes.
 
 ### Fixed
 
+- Flag rolled-up `causal_genes` as incomplete (`causal_genes_incomplete: true`, `causal_genes_note`) and suggest GenCC/ClinGen tools in `_meta.next_commands` (#157, Fixes #140).
 - Decode OBO backslash escapes in definitions and synonyms, so quoted terms read correctly and match exactly.
 - Refetch a source file that is missing on disk instead of sending cached validators and accepting a `304`.
 - Rebuild the database when an earlier build failed after its download, instead of serving the previous release indefinitely.
 
 ### Changed
 
+- Align `docker/docker-compose.npm.yml` with Deploy Contract Standard v1 (C3 `${GF_IMAGE:-${MONDO_LINK_IMAGE}}`, C5 explicit `mondo-data` volume name, C6 fleet subnet `10.251.9.0/28`).
 - Adopt `genefoundry-core` 0.2.1 (installed from a commit-pinned URL), refresh the locked dependencies and bump `github/codeql-action` to v4.39.6.
 
 ## [0.13.4] - 2026-12-03

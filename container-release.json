@@ -30,8 +30,8 @@
   },
   "data": {
     "mode": "external-reference",
-    "release_tag": "data-mondo-c963eaa6a8a182dd",
-    "digest": "sha256:2ede38aa384aa4803ab81082753b90da513544b25fd5f78646f303e7acbd08da",
+    "release_tag": "data-mondo-04f78501fa6f5865",
+    "digest": "sha256:3082fea4a6fc203e1dccbd4d4fcc57ccd88ff2b54545b6eaf02683082ff062f5",
     "schema_compatibility": [
       "3",
       "4"
