@@ -96,6 +96,8 @@ def after_capabilities() -> list[dict[str, Any]]:
 FLEET_TOOLS: dict[str, frozenset[str]] = {
     "hgnc_resolve_symbol": frozenset({"query"}),
     "hpo_get_genes_for_disease": frozenset({"disease_id"}),
+    "gencc_get_disease_curations": frozenset({"disease"}),
+    "clingen_search_validity": frozenset({"mondo"}),
 }
 
 #: Typed absence notes for ``causal_genes: []`` (issue #134): an empty list is Mondo's
@@ -109,10 +111,31 @@ NO_GENE_NOTE_WITH_STEP = (
 )
 NO_GENE_NOTE_BATCH = _NO_GENE.format("rows with causal_genes: []") + _SEE_MAP.format("a term")
 
+#: Note for rolled-up descendant ``causal_genes`` (issue #140): Mondo uses one relation
+#: only and sibling descendants (e.g. aniridia 1 / PAX6) may carry no gene axiom.
+_INCOMPLETE_GENE = (
+    "rolled up from descendants using Mondo's has_material_basis_in_germline_mutation_in "
+    "relation only; other subtypes may lack Mondo gene axioms, so this list may be incomplete."
+)
+INCOMPLETE_GENE_NOTE = (
+    f"causal_genes was {_INCOMPLETE_GENE} Verify with GenCC or ClinGen (_meta.next_commands)."
+)
+INCOMPLETE_GENE_NOTE_BATCH = (
+    f"Rows with causal_genes_incomplete: true were {_INCOMPLETE_GENE} Verify with GenCC or ClinGen."
+)
+
 
 def no_gene_steps(disease_ids: list[str]) -> list[dict[str, Any]]:
     """Gene lookup (hpo-link) by the OMIM/ORPHA ids Mondo maps as equivalent (max two)."""
     return [cmd("hpo_get_genes_for_disease", disease_id=i) for i in disease_ids[:2]]
+
+
+def incomplete_gene_steps(mondo_id: str) -> list[dict[str, Any]]:
+    """Second-source gene-disease validity lookups (GenCC, ClinGen) by MONDO id."""
+    return [
+        cmd("gencc_get_disease_curations", disease=mondo_id),
+        cmd("clingen_search_validity", mondo=mondo_id),
+    ]
 
 
 def _gene_steps(payload: dict[str, Any]) -> list[dict[str, Any]]:

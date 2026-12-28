@@ -10,11 +10,13 @@ from pydantic import Field
 from mondo_link.mcp.annotations import READ_ONLY_OPEN_WORLD
 from mondo_link.mcp.envelope import McpErrorContext, run_mcp_tool
 from mondo_link.mcp.next_commands import (
+    INCOMPLETE_GENE_NOTE,
     NO_GENE_NOTE,
     NO_GENE_NOTE_WITH_STEP,
     after_get_disease,
     after_resolve_disease,
     after_search,
+    incomplete_gene_steps,
     no_gene_steps,
 )
 from mondo_link.mcp.service_adapters import get_mondo_service
@@ -24,6 +26,7 @@ from mondo_link.mcp.tools._common import (
     ResponseMode,
     TermStr,
     needs_absence_note,
+    needs_incomplete_gene_note,
 )
 from mondo_link.services.mondo_service import DESCENDANT_GENE_CAP
 
@@ -38,19 +41,23 @@ _GENES_NOTE = (
     "curation (use GenCC/ClinGen for that); next_commands chain to hgnc_resolve_symbol "
     "for the gene's band and details. A term with no gene of its own lists its "
     f"descendants' genes (at most {DESCENDANT_GENE_CAP}), each with "
-    "from_descendant=<child MONDO id>. "
+    "from_descendant=<child MONDO id>, flagged causal_genes_incomplete=true "
+    "(verify with GenCC/ClinGen). "
     "causal_genes: [] means Mondo asserts none; the "
     "field is absent only when the loaded data predates the gene table."
 )
 
 
-def _no_gene_followup(payload: dict[str, Any], response_mode: str) -> list[dict[str, Any]]:
-    """``causal_genes: []``: add the typed absence note; return the gene-lookup steps."""
-    if not needs_absence_note(payload, response_mode):
-        return []
-    steps = no_gene_steps(get_mondo_service().gene_lookup_ids(payload["mondo_id"]))
-    payload["absence_note"] = NO_GENE_NOTE_WITH_STEP if steps else NO_GENE_NOTE
-    return steps
+def _gene_followup(payload: dict[str, Any], response_mode: str) -> list[dict[str, Any]]:
+    """Attach absence or incompleteness note and return second-source gene-lookup steps."""
+    if needs_absence_note(payload, response_mode):
+        steps = no_gene_steps(get_mondo_service().gene_lookup_ids(payload["mondo_id"]))
+        payload["absence_note"] = NO_GENE_NOTE_WITH_STEP if steps else NO_GENE_NOTE
+        return steps
+    if needs_incomplete_gene_note(payload, response_mode):
+        payload["causal_genes_note"] = INCOMPLETE_GENE_NOTE
+        return incomplete_gene_steps(payload["mondo_id"])
+    return []
 
 
 def register_disease_tools(mcp: FastMCP) -> None:
@@ -82,7 +89,7 @@ def register_disease_tools(mcp: FastMCP) -> None:
             payload = get_mondo_service().resolve_disease(query, response_mode=response_mode)
             payload.setdefault("_meta", {})["next_commands"] = [
                 *after_resolve_disease(payload),
-                *_no_gene_followup(payload, response_mode),
+                *_gene_followup(payload, response_mode),
             ]
             return payload
 
@@ -168,7 +175,7 @@ def register_disease_tools(mcp: FastMCP) -> None:
             )
             payload.setdefault("_meta", {})["next_commands"] = [
                 *after_get_disease(payload),
-                *_no_gene_followup(payload, response_mode),
+                *_gene_followup(payload, response_mode),
             ]
             return payload
 

@@ -60,7 +60,17 @@ _SCALAR_COLLECTIONS: frozenset[str] = frozenset({"synonyms", "subsets", "conside
 #: dropping ``count``/``total`` is what makes a discarded payload indistinguishable
 #: from an empty one.
 _STRUCTURAL_KEYS: frozenset[str] = frozenset(
-    {"count", "total", "returned", "limit", "offset", "next_offset", "truncated", "prefixes_filter"}
+    {
+        "count",
+        "total",
+        "returned",
+        "limit",
+        "offset",
+        "next_offset",
+        "truncated",
+        "prefixes_filter",
+        "causal_genes_incomplete",
+    }
 )
 
 
