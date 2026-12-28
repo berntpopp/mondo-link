@@ -108,12 +108,17 @@ def test_fleet_tool_targets_exist() -> None:
     assert fleet
     for s in fleet:
         assert set(s["arguments"]) <= nc.FLEET_TOOLS[s["tool"]]
-    # hpo-link: `get_genes_for_disease(disease_id)` behind namespace `hpo` (issue #134).
+    # hpo-link, gencc-link, clingen-link (issues #134, #140).
     fleet_surface = {
         "hgnc_resolve_symbol": frozenset({"query"}),
         "hpo_get_genes_for_disease": frozenset({"disease_id"}),
+        "gencc_get_disease_curations": frozenset({"disease"}),
+        "clingen_search_validity": frozenset({"mondo"}),
     }
     assert fleet_surface == nc.FLEET_TOOLS
+    for s in nc.incomplete_gene_steps("MONDO:0019172"):
+        assert s["tool"] in nc.FLEET_TOOLS
+        assert set(s["arguments"]) <= nc.FLEET_TOOLS[s["tool"]]
 
 
 def _hpo_ids(payload: dict[str, Any]) -> list[str]:
@@ -207,3 +212,154 @@ async def test_batch_carries_one_top_level_absence_note(
     assert "absence_note" not in with_genes
     minimal = {arg: ["MONDO:0000003"], "response_mode": "minimal"}
     assert "absence_note" not in structured(await facade.call_tool(tool, minimal))
+
+
+@pytest.mark.parametrize(
+    ("tool", "arg"), [("resolve_disease_batch", "queries"), ("get_disease_batch", "terms")]
+)
+async def test_batch_carries_one_top_level_incomplete_gene_note(
+    facade: Any, structured: Any, tool: str, arg: str
+) -> None:
+    payload = structured(await facade.call_tool(tool, {arg: [SGS, "MONDO:0017310", "nope zz"]}))
+    assert payload["causal_genes_note"] == nc.INCOMPLETE_GENE_NOTE_BATCH
+    assert all("causal_genes_note" not in row for row in payload["results"])
+    assert payload["results"][1]["causal_genes_incomplete"] is True
+    assert "causal_genes_incomplete" not in payload["results"][0]
+    direct_only = structured(await facade.call_tool(tool, {arg: [SGS, "nope zz"]}))
+    assert "causal_genes_note" not in direct_only
+    minimal = structured(
+        await facade.call_tool(tool, {arg: ["MONDO:0017310"], "response_mode": "minimal"})
+    )
+    assert "causal_genes_note" not in minimal
+    assert minimal["results"][0]["causal_genes_incomplete"] is True
+
+
+# Regression fixture for issue #140: Mondo 2026-11-03 carries germline gene axioms on
+# aniridia 2 (ELP4) and aniridia 3 (TRIM44), but NONE on aniridia 1 (OMIM:106210, PAX6).
+_ANIRIDIA_OBO = """\
+format-version: 1.2
+data-version: mondo/releases/2026-11-03/mondo.owl
+
+[Term]
+id: MONDO:0000001
+name: disease or disorder
+
+[Term]
+id: MONDO:0019172
+name: aniridia
+is_a: MONDO:0000001 ! disease or disorder
+
+[Term]
+id: MONDO:0007119
+name: isolated aniridia
+xref: Orphanet:250923 {source="MONDO:equivalentTo"}
+is_a: MONDO:0019172 ! aniridia
+
+[Term]
+id: MONDO:0024507
+name: aniridia 1
+xref: OMIM:106210 {source="MONDO:equivalentTo"}
+is_a: MONDO:0007119 ! isolated aniridia
+
+[Term]
+id: MONDO:0014937
+name: aniridia 2
+xref: OMIM:617141 {source="MONDO:equivalentTo"}
+is_a: MONDO:0007119 ! isolated aniridia
+relationship: has_material_basis_in_germline_mutation_in http://identifiers.org/hgnc/1171 {source="OMIM:617141"} ! ELP4
+
+[Term]
+id: MONDO:0014938
+name: aniridia 3
+xref: OMIM:617142 {source="MONDO:equivalentTo"}
+is_a: MONDO:0007119 ! isolated aniridia
+relationship: has_material_basis_in_germline_mutation_in http://identifiers.org/hgnc/19016 {source="OMIM:617142"} ! TRIM44
+"""
+
+
+@pytest.fixture
+def aniridia_facade(tmp_path: Path) -> Any:
+    from mondo_link.config import ServerSettings
+    from mondo_link.ingest import builder
+    from mondo_link.mcp.facade import create_mondo_mcp
+    from mondo_link.mcp.service_adapters import set_mondo_service
+
+    obo_path = tmp_path / "aniridia.obo"
+    obo_path.write_text(_ANIRIDIA_OBO, encoding="utf-8")
+    cfg = ServerSettings()
+    cfg.data.data_dir = tmp_path / "data"
+    cfg.data.db_filename = "mondo.sqlite"
+    builder.build_database(cfg, paths={"obo": obo_path, "sssom": None}, validators={})
+    repo = MondoRepository(cfg.data.db_path)
+    set_mondo_service(MondoService(repo))
+    try:
+        yield create_mondo_mcp()
+    finally:
+        set_mondo_service(None)
+        repo.close()
+
+
+@pytest.mark.parametrize(("tool", "arg"), [("resolve_disease", "query"), ("get_disease", "term")])
+async def test_aniridia_flags_incomplete_rolled_up_genes_and_suggests_second_source(
+    aniridia_facade: Any, structured: Any, tool: str, arg: str
+) -> None:
+    # Issue #140: Mondo has no gene axiom on aniridia 1 (PAX6), so rolling up
+    # aniridia returns only ELP4 and TRIM44; the response must explicitly flag
+    # incompleteness and suggest GenCC + ClinGen in next_commands.
+    payload = structured(await aniridia_facade.call_tool(tool, {arg: "aniridia"}))
+    res = payload["result"]
+    assert res["mondo_id"] == "MONDO:0019172"
+    assert [g["symbol"] for g in res["causal_genes"]] == ["ELP4", "TRIM44"]
+    assert res["causal_genes_incomplete"] is True
+    assert res["causal_genes_note"] == nc.INCOMPLETE_GENE_NOTE
+    assert "absence_note" not in res
+    steps = payload["_meta"]["next_commands"]
+    assert {
+        "tool": "gencc_get_disease_curations",
+        "arguments": {"disease": "MONDO:0019172"},
+    } in steps
+    assert {"tool": "clingen_search_validity", "arguments": {"mondo": "MONDO:0019172"}} in steps
+
+
+async def test_aniridia_1_empty_genes_and_aniridia_2_direct_gene(
+    aniridia_facade: Any, structured: Any
+) -> None:
+    an1 = structured(await aniridia_facade.call_tool("resolve_disease", {"query": "aniridia 1"}))
+    assert an1["result"]["mondo_id"] == "MONDO:0024507"
+    assert an1["result"]["causal_genes"] == []
+    assert "causal_genes_incomplete" not in an1["result"]
+    assert "causal_genes_note" not in an1["result"]
+    assert an1["result"]["absence_note"] == nc.NO_GENE_NOTE_WITH_STEP
+    assert _hpo_ids(an1) == ["OMIM:106210"]
+
+    an2 = structured(await aniridia_facade.call_tool("resolve_disease", {"query": "aniridia 2"}))
+    assert an2["result"]["mondo_id"] == "MONDO:0014937"
+    assert [g["symbol"] for g in an2["result"]["causal_genes"]] == ["ELP4"]
+    assert "causal_genes_incomplete" not in an2["result"]
+    assert "causal_genes_note" not in an2["result"]
+    assert all(
+        s["tool"] not in ("gencc_get_disease_curations", "clingen_search_validity")
+        for s in an2["_meta"]["next_commands"]
+    )
+
+
+async def test_aniridia_minimal_keeps_incomplete_flag_without_note_and_sparse_omits_it(
+    aniridia_facade: Any, structured: Any
+) -> None:
+    for tool, arg in (("resolve_disease", "query"), ("get_disease", "term")):
+        minimal = structured(
+            await aniridia_facade.call_tool(tool, {arg: "aniridia", "response_mode": "minimal"})
+        )
+        assert minimal["result"]["causal_genes_incomplete"] is True
+        assert "causal_genes_note" not in minimal["result"]
+
+    sparse = structured(
+        await aniridia_facade.call_tool("get_disease", {"term": "aniridia", "fields": ["parents"]})
+    )
+    assert "causal_genes" not in sparse["result"]
+    assert "causal_genes_incomplete" not in sparse["result"]
+    assert "causal_genes_note" not in sparse["result"]
+    assert all(
+        s["tool"] not in ("gencc_get_disease_curations", "clingen_search_validity")
+        for s in sparse["_meta"]["next_commands"]
+    )

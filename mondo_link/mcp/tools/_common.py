@@ -67,6 +67,11 @@ PrefixesArg = Annotated[
 ]
 
 
+def _is_live_term(mondo_id: str) -> bool:
+    term = get_mondo_service().repo.get_term(mondo_id)
+    return term is not None and not term["is_obsolete"]
+
+
 def needs_absence_note(record: dict[str, Any], response_mode: str) -> bool:
     """A live term's ``causal_genes: []`` gets the note; ``minimal`` and obsolete terms do not.
 
@@ -75,5 +80,14 @@ def needs_absence_note(record: dict[str, Any], response_mode: str) -> bool:
     """
     if response_mode == "minimal" or record.get("causal_genes") != []:
         return False
-    term = get_mondo_service().repo.get_term(record["mondo_id"])
-    return term is not None and not term["is_obsolete"]
+    return _is_live_term(record["mondo_id"])
+
+
+def needs_incomplete_gene_note(record: dict[str, Any], response_mode: str) -> bool:
+    """A live term with rolled-up descendant ``causal_genes`` gets an incompleteness note."""
+    if response_mode == "minimal":
+        return False
+    genes = record.get("causal_genes")
+    if not (isinstance(genes, list) and any("from_descendant" in g for g in genes)):
+        return False
+    return _is_live_term(record["mondo_id"])

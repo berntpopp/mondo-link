@@ -71,9 +71,14 @@ get_disease(term="MONDO:0008426")
 ```
 
 A term with no gene of its own (an umbrella such as MONDO:0031376 congenital
-disorder of deglycosylation) lists the distinct genes of its descendants, each
-with `from_descendant` naming the child term that carries it, when there are at
-most 20; a broader grouping keeps `causal_genes: []`.
+disorder of deglycosylation or MONDO:0019172 aniridia) lists the distinct genes
+of its descendants, each with `from_descendant` naming the child term that
+carries it, when there are at most 20; a broader grouping keeps
+`causal_genes: []`. Because Mondo only encodes one germline relation and sibling
+subtypes may lack a Mondo gene axiom (e.g. aniridia 1 / PAX6), rolled-up results
+are flagged `causal_genes_incomplete: true` (retained even in `minimal` mode),
+carry `causal_genes_note` (compact+), and suggest `gencc_get_disease_curations`
+and `clingen_search_validity` in `_meta.next_commands`.
 
 `causal_genes: []` means Mondo asserts no germline causal gene, not that none is
 known: the response then carries `absence_note` and, when the term has an

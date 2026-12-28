@@ -207,6 +207,8 @@ class MondoService:
             out["replaced_by"] = record["replaced_by"]
         if (genes := self._causal_genes(mondo_id)) is not None:
             out["causal_genes"] = genes
+            if any("from_descendant" in g for g in genes):
+                out["causal_genes_incomplete"] = True
         return out
 
     # -- search ----------------------------------------------------------------
@@ -271,6 +273,8 @@ class MondoService:
         }
         if payload["causal_genes"] is None:  # schema-3 data: no causal_gene table
             del payload["causal_genes"]
+        elif any("from_descendant" in g for g in payload["causal_genes"]):
+            payload["causal_genes_incomplete"] = True
         # Reject an unknown fields root against the FULL record (before shaping), so
         # fields=["__bogus__"] is invalid_input naming the projectable keys -- not a
         # silent anchors-only success (Response-Envelope v1.1).
